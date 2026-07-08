@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ローカル文字起こし — LM Studio連携</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>🎙️ ローカル文字起こし</h1>
+    <p class="subtitle">LM Studio(OpenAI互換API)と連携して、音声・動画ファイルをローカルで文字起こしします</p>
+  </header>
+
+  <main class="container">
+
+    <!-- ===== 接続設定 ===== -->
+    <section class="card" id="settings-card">
+      <h2>1. サーバー設定</h2>
+
+      <div class="form-row">
+        <label for="base-url">APIベースURL</label>
+        <div class="inline-group">
+          <input type="text" id="base-url" value="http://localhost:1234/v1"
+                 placeholder="http://localhost:1234/v1" spellcheck="false">
+          <button id="test-connection" class="btn btn-secondary">接続テスト</button>
+        </div>
+        <p class="hint">LM Studioの「開発者」タブでサーバーを起動し、<strong>CORSを有効</strong>にしてください。</p>
+        <p id="connection-status" class="status"></p>
+      </div>
+
+      <div class="form-row">
+        <label>文字起こし方式</label>
+        <div class="radio-group">
+          <label class="radio">
+            <input type="radio" name="mode" value="chat" checked>
+            <span>チャットAPI(音声対応モデル)</span>
+            <small>/v1/chat/completions に音声を添付。Qwen2-Audio / Voxtral / Gemma 3n など音声入力対応モデルをLM Studioにロードして使用</small>
+          </label>
+          <label class="radio">
+            <input type="radio" name="mode" value="transcriptions">
+            <span>Whisper互換API</span>
+            <small>/v1/audio/transcriptions に送信。whisper.cpp server や Speaches(faster-whisper)などOpenAI互換のローカルSTTサーバー向け</small>
+          </label>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label for="model-name">モデル名</label>
+        <input type="text" id="model-name" list="model-list" placeholder="接続テストで一覧を取得できます" spellcheck="false">
+        <datalist id="model-list"></datalist>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-row">
+          <label for="language">言語(空欄で自動判定)</label>
+          <input type="text" id="language" value="ja" placeholder="ja / en など">
+        </div>
+        <div class="form-row">
+          <label for="chunk-seconds">分割単位(秒)</label>
+          <input type="number" id="chunk-seconds" value="60" min="10" max="600" step="10">
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label class="checkbox">
+          <input type="checkbox" id="post-process">
+          <span>文字起こし後にLLMで整形する(句読点・段落の補正)</span>
+        </label>
+        <div id="post-process-options" class="indent hidden">
+          <label for="post-model">整形に使うモデル名(空欄なら上のモデルを使用)</label>
+          <input type="text" id="post-model" list="model-list" placeholder="例: qwen2.5-7b-instruct" spellcheck="false">
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ファイル選択 ===== -->
+    <section class="card">
+      <h2>2. ファイルを選択</h2>
+      <div id="drop-zone" class="drop-zone" tabindex="0">
+        <div class="drop-zone-inner">
+          <span class="drop-icon">📁</span>
+          <p><strong>音声・動画ファイル</strong>をドラッグ&ドロップ<br>またはクリックして選択</p>
+          <p class="hint">mp3 / wav / m4a / mp4 / webm / ogg など(ブラウザが再生できる形式)</p>
+        </div>
+        <input type="file" id="file-input" accept="audio/*,video/*,.mp4,.m4a,.mp3,.wav,.webm,.ogg,.mov,.aac,.flac" hidden>
+      </div>
+      <div id="file-info" class="file-info hidden"></div>
+    </section>
+
+    <!-- ===== 実行 ===== -->
+    <section class="card">
+      <h2>3. 文字起こし</h2>
+      <div class="inline-group">
+        <button id="start-btn" class="btn btn-primary" disabled>文字起こしを開始</button>
+        <button id="cancel-btn" class="btn btn-danger hidden">キャンセル</button>
+      </div>
+
+      <div id="progress-area" class="progress-area hidden">
+        <div class="progress-bar-track">
+          <div id="progress-bar" class="progress-bar-fill"></div>
+        </div>
+        <p id="progress-text" class="progress-text"></p>
+      </div>
+    </section>
+
+    <!-- ===== 結果 ===== -->
+    <section class="card" id="result-card">
+      <div class="result-header">
+        <h2>結果</h2>
+        <div class="inline-group">
+          <label class="checkbox small">
+            <input type="checkbox" id="show-timestamps" checked>
+            <span>タイムスタンプ表示</span>
+          </label>
+          <button id="copy-btn" class="btn btn-secondary" disabled>コピー</button>
+          <button id="download-txt-btn" class="btn btn-secondary" disabled>TXT保存</button>
+          <button id="download-srt-btn" class="btn btn-secondary" disabled>SRT保存</button>
+        </div>
+      </div>
+      <div id="result-output" class="result-output" aria-live="polite">
+        <p class="placeholder">ここに文字起こし結果が表示されます</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="app-footer">
+    <p>すべての処理はローカルで完結します。ファイルが外部に送信されることはありません。</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
